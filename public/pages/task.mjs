@@ -2,7 +2,7 @@
 
 import { createListPage } from "../core/list-page.mjs";
 
-export default createListPage({
+const { init, refresh, focusList } = createListPage({
   pageSelector: "#page-task",
   prefix: "task",
   hashPage: "task",
@@ -35,3 +35,5 @@ export default createListPage({
     unlocked: "Lock to prevent editing",
   },
 });
+
+export { init, refresh, focusList };

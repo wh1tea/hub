@@ -2,7 +2,7 @@
 
 import { createListPage } from "../core/list-page.mjs";
 
-export default createListPage({
+const { init, refresh, focusList } = createListPage({
   pageSelector: "#page-vocabulary",
   prefix: "vocab",
   hashPage: "vocabulary",
@@ -34,3 +34,5 @@ export default createListPage({
     unlocked: "Lock to prevent editing",
   },
 });
+
+export { init, refresh, focusList };
