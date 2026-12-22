@@ -736,13 +736,19 @@ export function createListPage(config) {
     lockButton.dataset.locked = String(locked);
   }
 
+  function activate({ sidebar: sidebarController }) {
+    sidebar = sidebarController;
+    sidebar.setHandler((listId) => {
+      setActiveLink(listId);
+      focusList(listId);
+    });
+    renderSidebar();
+  }
+
   return {
+    activate,
     init({ sidebar: sidebarController }) {
-      sidebar = sidebarController;
-      sidebar.setHandler((listId) => {
-        setActiveLink(listId);
-        focusList(listId);
-      });
+      activate({ sidebar: sidebarController });
 
       toggle.checked = localStorage.getItem(filterKey) === "true";
       toggle.addEventListener("change", () => {

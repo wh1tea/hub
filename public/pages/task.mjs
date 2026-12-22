@@ -2,7 +2,7 @@
 
 import { createListPage } from "../core/list-page.mjs";
 
-const { init, refresh, focusList } = createListPage({
+const { init, activate, refresh, focusList } = createListPage({
   pageSelector: "#page-task",
   prefix: "task",
   hashPage: "task",
@@ -36,4 +36,4 @@ const { init, refresh, focusList } = createListPage({
   },
 });
 
-export { init, refresh, focusList };
+export { init, activate, refresh, focusList };

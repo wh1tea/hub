@@ -2,7 +2,7 @@
 
 import { createListPage } from "../core/list-page.mjs";
 
-const { init, refresh, focusList } = createListPage({
+const { init, activate, refresh, focusList } = createListPage({
   pageSelector: "#page-vocabulary",
   prefix: "vocab",
   hashPage: "vocabulary",
@@ -35,4 +35,4 @@ const { init, refresh, focusList } = createListPage({
   },
 });
 
-export { init, refresh, focusList };
+export { init, activate, refresh, focusList };

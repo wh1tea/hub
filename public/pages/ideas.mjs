@@ -381,6 +381,12 @@ async function load() {
   loadLocal();
 }
 
+export function activate({ sidebar: sidebarController }) {
+  sidebar = sidebarController;
+  sidebar.setHandler((status) => setFilter(status));
+  renderSidebar();
+}
+
 export function focusList(status) {
   setFilter(status ?? "");
   if (!filter) window.scrollTo({ top: 0, behavior: "smooth" });
@@ -391,8 +397,7 @@ export function refresh() {
 }
 
 export function init({ sidebar: sidebarController }) {
-  sidebar = sidebarController;
-  sidebar.setHandler((status) => setFilter(status));
+  activate({ sidebar: sidebarController });
 
   for (const status of STATUSES) {
     const option = document.createElement("option");

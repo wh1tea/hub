@@ -51,6 +51,7 @@ function parseHash() {
 async function loadModule(page) {
   if (!modules.has(page)) {
     const promise = import(PAGES[page].module).then(async (mod) => {
+      mod.activate?.({ sidebar });
       await mod.init({ sidebar });
       return mod;
     });
@@ -75,6 +76,7 @@ async function renderRoute() {
 
   try {
     const { mod, fresh } = await loadModule(page);
+    if (!fresh) mod.activate?.({ sidebar });
     if (listId) mod.focusList?.(listId);
     else if (!fresh) mod.refresh?.();
   } catch (error) {
