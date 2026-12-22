@@ -1,0 +1,32 @@
+// Shared text, id and URL helpers.
+
+// Source data is written in Markdown; show it as plain text without the markers.
+export const plain = (value) => String(value ?? "").replace(/\*\*|`/g, "");
+
+export const newId = () =>
+  crypto.randomUUID?.() ??
+  `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+
+export const slugify = (value) =>
+  String(value ?? "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64)
+    .replace(/-+$/, "");
+
+export const normalizeFieldText = (value) =>
+  String(value ?? "")
+    .replace(/\r\n?/g, "\n")
+    .trim();
+
+export const isHttpUrl = (value) => {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+};
