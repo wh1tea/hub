@@ -45,7 +45,7 @@
         <main>
           <div id="task-lists"></div>
 
-          <div id="task-data" class="data-actions">
+          <div class="data-actions">
             <button id="task-export" type="button">Export</button>
             <button id="task-import" type="button">Import</button>
             <input
@@ -57,7 +57,7 @@
             />
           </div>
 
-          <form id="task-add" autocomplete="off">
+          <form id="task-add" class="add-form" autocomplete="off">
             <select
               id="task-list-select"
               name="list"
@@ -71,19 +71,6 @@
           </form>
         </main>
 
-        <nav id="task-sidebar" aria-label="Task lists" hidden>
-          <h2>Lists</h2>
-          <ul id="task-list-nav"></ul>
-        </nav>
-        <button
-          id="task-lists-toggle"
-          type="button"
-          aria-label="Show list navigation"
-          aria-controls="task-sidebar"
-          aria-expanded="false"
-        >
-          ☰
-        </button>
       </section>
 
       <section id="page-vocabulary" class="page" data-page="vocabulary" hidden>
@@ -108,7 +95,7 @@
         <main>
           <div id="vocab-lists"></div>
 
-          <div id="vocab-data" class="data-actions">
+          <div class="data-actions">
             <button id="vocab-export" type="button">Export</button>
             <button id="vocab-import" type="button">Import</button>
             <input
@@ -120,7 +107,7 @@
             />
           </div>
 
-          <form id="vocab-add" autocomplete="off">
+          <form id="vocab-add" class="add-form" autocomplete="off">
             <select
               id="vocab-list-select"
               name="list"
@@ -138,25 +125,15 @@
           </form>
         </main>
 
-        <nav id="vocab-sidebar" aria-label="Vocabulary lists" hidden>
-          <h2>Lists</h2>
-          <ul id="vocab-list-nav"></ul>
-        </nav>
-        <button
-          id="vocab-lists-toggle"
-          type="button"
-          aria-label="Show list navigation"
-          aria-controls="vocab-sidebar"
-          aria-expanded="false"
-        >
-          ☰
-        </button>
       </section>
 
       <section id="page-ideas" class="page" data-page="ideas" hidden>
         <header>
           <h1>Ideas</h1>
           <p id="ideas-status" role="status">Loading…</p>
+          <div class="header-actions">
+            <button id="ideas-filter-clear" type="button" hidden>Show all</button>
+          </div>
         </header>
 
         <main>
@@ -174,7 +151,7 @@
             <tbody></tbody>
           </table>
 
-          <div id="ideas-data" class="data-actions">
+          <div class="data-actions">
             <button id="ideas-export" type="button">Export</button>
             <button id="ideas-import" type="button">Import</button>
             <button id="ideas-clear" type="button">Clear</button>
@@ -186,7 +163,7 @@
             />
           </div>
 
-          <form id="ideas-add" autocomplete="off">
+          <form id="ideas-add" class="add-form" autocomplete="off">
             <input
               name="content"
               placeholder="Content"
@@ -201,6 +178,20 @@
         </main>
       </section>
     </div>
+
+    <nav id="sidebar" aria-label="Section navigation" hidden>
+      <h2 id="sidebar-title">Lists</h2>
+      <ul id="sidebar-nav"></ul>
+    </nav>
+    <button
+      id="lists-toggle"
+      type="button"
+      aria-label="Show section navigation"
+      aria-controls="sidebar"
+      aria-expanded="false"
+    >
+      ☰
+    </button>
 
     <script src="app.js" type="module"></script>
   </body>

@@ -1,4 +1,8 @@
-// Ideas page: load, render and edit the list; work offline with localStorage.
+// Ideas page: render, edit and filter ideas; share core helpers and sidebar.
+
+import { request, downloadJson } from "../core/http.mjs";
+import { createStatus } from "../core/status.mjs";
+import { plain, normalizeFieldText } from "../core/text.mjs";
 
 const API = "/api/ideas";
 const IDEAS_KEY = "ideas.items";
@@ -7,28 +11,19 @@ const EDITABLE = new Set(["content", "tags", "notes"]);
 
 const page = document.querySelector("#page-ideas");
 const q = (selector) => page.querySelector(selector);
-const statusEl = q("#ideas-status");
+const setStatus = createStatus(q("#ideas-status"));
 const tbody = q("#ideas-table tbody");
 const exportButton = q("#ideas-export");
 const importButton = q("#ideas-import");
 const clearButton = q("#ideas-clear");
+const filterClear = q("#ideas-filter-clear");
 const fileInput = q("#ideas-file");
 const addForm = q("#ideas-add");
 
+let sidebar = null;
 let ideas = [];
 let mode = "api";
-
-function setStatus(message, isError = false) {
-  statusEl.textContent = message;
-  statusEl.dataset.error = isError ? "true" : "false";
-}
-
-async function request(url, options) {
-  const response = await fetch(url, options);
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error ?? `HTTP ${response.status}`);
-  return payload;
-}
+let filter = "";
 
 // Accept our own export and a bare array; drop broken rows, keep ids unique.
 function normalizeList(input) {
@@ -90,15 +85,30 @@ function findIdea(id) {
   return ideas.find((idea) => String(idea.id) === String(id)) ?? null;
 }
 
+function renderSidebar() {
+  const entries = [
+    { id: "", title: "All ideas", count: ideas.length, href: "#ideas" },
+    ...STATUSES.map((status) => ({
+      id: status,
+      title: status,
+      count: ideas.filter((idea) => idea.status === status).length,
+      href: `#ideas/${encodeURIComponent(status)}`,
+    })),
+  ];
+  sidebar?.render(entries, "Statuses");
+  sidebar?.setActive(filter);
+}
+
 function render() {
+  const visible = filter ? ideas.filter((idea) => idea.status === filter) : ideas;
   tbody.replaceChildren(
-    ...ideas.map((idea, index) => {
+    ...visible.map((idea) => {
       const row = document.createElement("tr");
       row.dataset.id = String(idea.id);
       row.dataset.status = idea.status;
 
       const number = document.createElement("td");
-      number.textContent = String(index + 1);
+      number.textContent = String(ideas.indexOf(idea) + 1);
 
       const select = document.createElement("select");
       for (const status of STATUSES) {
@@ -124,15 +134,25 @@ function render() {
     }),
   );
 
+  filterClear.hidden = !filter;
   const done = ideas.filter((idea) => idea.status === "Done").length;
   const suffix = mode === "local" ? " · local" : "";
-  setStatus(`${ideas.length} ideas, ${done} done${suffix}`);
+  const scope = filter ? ` · ${filter}` : "";
+  setStatus(`${ideas.length} ideas, ${done} done${suffix}${scope}`);
+  renderSidebar();
 }
 
-function focusRow(at) {
-  const target = tbody.children[at] ?? tbody.lastElementChild;
-  target?.scrollIntoView?.({ block: "nearest" });
-  target?.querySelector('td[data-field="content"]')?.focus();
+function setFilter(status) {
+  const next = STATUSES.includes(status) ? status : "";
+  if (next === filter) return;
+  filter = next;
+  render();
+}
+
+function focusRow(ideaId) {
+  const row = tbody.querySelector(`tr[data-id="${CSS.escape(String(ideaId))}"]`);
+  row?.scrollIntoView?.({ block: "nearest" });
+  row?.querySelector('td[data-field="content"]')?.focus();
 }
 
 async function saveField(row, field, value) {
@@ -152,6 +172,11 @@ async function saveField(row, field, value) {
       });
     }
     setStatus(`Saved idea #${idea.id}`);
+    if (field === "status" && filter && filter !== value) {
+      setFilter("");
+    } else {
+      renderSidebar();
+    }
   } catch (error) {
     idea[field] = original;
     setStatus(`Could not save: ${error.message}`, true);
@@ -161,7 +186,7 @@ async function saveField(row, field, value) {
 
 tbody.addEventListener("focusout", (event) => {
   const td = event.target.closest?.('td[data-editable="true"]');
-  if (td) saveField(td.closest("tr"), td.dataset.field, td.textContent);
+  if (td) saveField(td.closest("tr"), td.dataset.field, normalizeFieldText(td.textContent));
 });
 
 tbody.addEventListener("change", (event) => {
@@ -176,9 +201,11 @@ async function insertBelow(row) {
   const at = after ? ideas.indexOf(after) + 1 : ideas.length;
 
   if (mode === "local") {
-    ideas.splice(at, 0, {
-      id: newId(), content: "", tags: "", status: "Backlog", notes: "",
-    });
+    const entry = {
+      id: newId(), content: "", tags: "",
+      status: filter || "Backlog", notes: "",
+    };
+    ideas.splice(at, 0, entry);
     try {
       saveLocal();
     } catch (error) {
@@ -186,7 +213,7 @@ async function insertBelow(row) {
       return;
     }
     render();
-    focusRow(at);
+    focusRow(entry.id);
     return;
   }
 
@@ -196,12 +223,12 @@ async function insertBelow(row) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         afterId: after?.id ?? null,
-        content: "", tags: "", status: "Backlog", notes: "",
+        content: "", tags: "", status: filter || "Backlog", notes: "",
       }),
     });
     ideas = normalizeList(data);
     render();
-    focusRow(at);
+    focusRow(at > 0 ? ideas[at]?.id : ideas[0]?.id);
   } catch (error) {
     setStatus(`Could not add idea: ${error.message}`, true);
   }
@@ -225,7 +252,9 @@ async function deleteIdea(row) {
   }
 
   try {
-    const data = await request(`${API}/${encodeURIComponent(idea.id)}`, { method: "DELETE" });
+    const data = await request(`${API}/${encodeURIComponent(idea.id)}`, {
+      method: "DELETE",
+    });
     ideas = normalizeList(data);
     render();
     setStatus(`Deleted idea #${idea.id}`);
@@ -259,17 +288,7 @@ tbody.addEventListener("paste", (event) => {
 });
 
 function exportIdeas() {
-  const blob = new Blob([`${JSON.stringify({ version: 2, ideas }, null, 2)}\n`], {
-    type: "application/json",
-  });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "ideas.json";
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadJson("ideas.json", { version: 2, ideas });
   setStatus(`Exported ${ideas.length} ideas.`);
 }
 
@@ -289,6 +308,7 @@ async function importIdeas(file) {
       ideas = incoming;
       saveLocal();
     }
+    filter = "";
     render();
     setStatus(`Imported ${incoming.length} ideas.`);
   } catch (error) {
@@ -315,6 +335,7 @@ async function clearIdeas() {
       ideas = [{ id: 1, content: "", tags: "", status: "Backlog", notes: "" }];
       saveLocal();
     }
+    filter = "";
     render();
     setStatus("Cleared; one empty row kept.");
     tbody.querySelector('td[data-field="content"]')?.focus();
@@ -360,11 +381,19 @@ async function load() {
   loadLocal();
 }
 
+export function focusList(status) {
+  setFilter(status ?? "");
+  if (!filter) window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
 export function refresh() {
   return load();
 }
 
-export function init() {
+export function init({ sidebar: sidebarController }) {
+  sidebar = sidebarController;
+  sidebar.setHandler((status) => setFilter(status));
+
   for (const status of STATUSES) {
     const option = document.createElement("option");
     option.value = status;
@@ -382,6 +411,8 @@ export function init() {
       notes: (entry.notes ?? "").trim(),
     };
     if (!payload.content) return;
+
+    const visibleAfterAdd = !filter || filter === payload.status;
 
     if (mode === "local") {
       ideas = [...ideas, { id: newId(), ...payload }];
@@ -407,12 +438,15 @@ export function init() {
       }
     }
 
+    if (!visibleAfterAdd) setFilter("");
     addForm.reset();
+    addForm.elements.status.value = filter || "Backlog";
     addForm.elements.content.focus();
   });
 
   exportButton.addEventListener("click", exportIdeas);
   clearButton.addEventListener("click", clearIdeas);
+  filterClear.addEventListener("click", () => setFilter(""));
   importButton.addEventListener("click", () => fileInput.click());
   fileInput.addEventListener("change", () => {
     if (fileInput.files?.[0]) importIdeas(fileInput.files[0]);
