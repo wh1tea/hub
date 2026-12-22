@@ -132,6 +132,15 @@ td {
   vertical-align: top;
   overflow-wrap: anywhere;
 }
+th {
+  white-space: nowrap;
+}
+#task-lists td:last-child,
+#vocab-lists td:last-child,
+#ideas-table td:last-child {
+  white-space: nowrap;
+  width: 1%;
+}
 .list {
   margin-top: 1.5rem;
   scroll-margin-top: 4rem;
