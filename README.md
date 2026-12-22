@@ -1,8 +1,9 @@
 # Hub
 
 A single local app combining **Task**, **Vocabulary** and **Ideas**. Switch pages
-from the top-left navigation (`Task / Vocabulary / Ideas`); each page keeps its
-existing behaviour, data format and import/export workflow.
+from the top-left navigation (`Task / Vocabulary / Ideas`). All three pages share
+the same controls: a fixed bottom-right ball that opens a navigation panel,
+Import/Export, and an add form; each page keeps its own data format.
 
 ## Run
 
@@ -13,14 +14,15 @@ to install. Set `PORT` to override the default port.
 
 ## Navigation
 
-| Link | Hash route | Page module |
-| --- | --- | --- |
-| Task | `#task` (or `#task/<listId>`) | `public/task.js` |
-| Vocabulary | `#vocabulary` (or `#vocabulary/<listId>`) | `public/vocab.js` |
-| Ideas | `#ideas` | `public/ideas.js` |
+| Link | Hash route | Bottom-right panel | Page module |
+| --- | --- | --- | --- |
+| Task | `#task` (or `#task/<listId>`) | Lists | `public/pages/task.mjs` |
+| Vocabulary | `#vocabulary` (or `#vocabulary/<listId>`) | Lists | `public/pages/vocab.mjs` |
+| Ideas | `#ideas` (or `#ideas/<status>`) | Statuses (filter) | `public/pages/ideas.mjs` |
 
 Page switching is client-side; the active page is loaded once and refreshed when
-you return to it. Theme (`hub.theme`) is shared across all three pages.
+you return to it. Theme (`hub.theme`), the floating ball and the navigation panel
+are shared by all three pages.
 
 ## How data is stored
 
@@ -45,20 +47,25 @@ atomic temp-file replace, so a crash cannot leave a half-written file.
 
 ## Offline / static hosting (GitHub Pages)
 
-`public/` is a self-contained static site: `index.html`, `style.css`, `app.js`
-and the three page modules. On a static host there is no API, so each page falls
-back to browser `localStorage` using its original storage keys
+`public/` is a self-contained static site: `index.html`, `style.css`, `app.js`,
+`core/` and `pages/`. On a static host there is no API, so each page falls back
+to browser `localStorage` using its original storage keys
 (`task.lists`, `vocabulary.lists`, `ideas.items`). Export on one device, copy the
 JSON file, and Import it on another.
 
 ## Layout
 
-    server.mjs              static files + namespaced APIs on port 2027
-    src/server/http.mjs     shared HTTP and storage helpers
-    src/server/task.mjs     task API
-    src/server/vocab.mjs    vocabulary API
-    src/server/ideas.mjs    ideas API
-    public/                 static SPA (top-left navigation + three pages)
-    seed/ideas.json         initial ideas adopted on first run
-    data/                   local data (ignored by git)
-    start.bat               launch and open the browser
+    server.mjs                  static files + namespaced APIs on port 2027
+    src/server/http.mjs         shared HTTP and storage helpers
+    src/server/list-store.mjs   shared multi-list API store (task + vocabulary)
+    src/server/task.mjs         task domain rules and routes
+    src/server/vocab.mjs        vocabulary domain rules and routes
+    src/server/ideas.mjs        ideas API
+    public/index.html           SPA shell and page markup
+    public/style.css            shared styles
+    public/app.js               router, theme, sidebar wiring
+    public/core/                http, text, status, sidebar, list-page controller
+    public/pages/               task, vocab and ideas page modules
+    seed/ideas.json             initial ideas adopted on first run
+    data/                       local data (ignored by git)
+    start.bat                   launch and open the browser
