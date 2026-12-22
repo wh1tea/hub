@@ -1,0 +1,10 @@
+# Local application data is machine state, not source.
+data/
+
+# Dependencies and build output (none today; guards against accidents).
+node_modules/
+
+# OS and editor noise.
+Thumbs.db
+.DS_Store
+*.log

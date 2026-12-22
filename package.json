@@ -1,0 +1,13 @@
+{
+  "name": "hub",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Local hub for Task, Vocabulary and Ideas",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
