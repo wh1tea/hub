@@ -1,6 +1,6 @@
 // DOM rendering for multi-list pages. State is passed in; nothing is captured.
 
-import { plain } from "./text.mjs";
+import { plain, isLinkUrl } from "./text.mjs";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
@@ -18,11 +18,13 @@ export function createListRenderer(config) {
     pendingVerb,
     fields,
     stepMode = "toggle",
+    linkField = null,
   } = config;
 
   // "progress" mode: numbered steps, current-step highlight, < > navigation,
   // and flags derived as a prefix of the ordered items.
   const progress = stepMode === "progress";
+  const primary = fields.find((field) => field.required);
 
   /** With progress mode, all entries before the current position are flagged. */
   function currentIndex(entries) {
@@ -32,6 +34,19 @@ export function createListRenderer(config) {
 
   function itemCell(listId, entry, field, locked) {
     const node = document.createElement("td");
+    const href =
+      locked && linkField && field === primary ? entry[linkField] : "";
+    if (href && isLinkUrl(href)) {
+      const link = document.createElement("a");
+      link.className = "item-link";
+      link.href = href;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.title = href;
+      link.textContent = plain(entry[field.name]);
+      node.append(link);
+      return node;
+    }
     node.textContent = locked ? plain(entry[field.name]) : entry[field.name];
     if (locked) return node;
     node.contentEditable = "plaintext-only";

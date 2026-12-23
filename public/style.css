@@ -190,6 +190,17 @@ th {
   min-width: 5.5rem;
   text-align: center;
 }
+.item-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.item-link:hover {
+  text-decoration-thickness: 2px;
+}
+tr[data-finished="true"] .item-link {
+  color: var(--muted);
+}
 tr[data-finished="true"] td:not(:last-child),
 tr[data-remembered="true"] td:not(:last-child) {
   color: var(--muted);

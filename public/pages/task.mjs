@@ -37,6 +37,8 @@ const { init, activate, refresh, focusList } = createListPage({
     unlocked: "Lock to prevent editing",
   },
   stepMode: "progress",
+  // While locked, clicking the primary Step text opens the Link field.
+  linkField: "link",
 });
 
 export { init, activate, refresh, focusList };
