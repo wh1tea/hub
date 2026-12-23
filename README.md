@@ -24,6 +24,9 @@ Page switching is client-side; the active page is loaded once and refreshed when
 you return to it. Theme (`hub.theme`), the floating ball and the navigation panel
 are shared by all three pages.
 
+On the Task page the default locked view shows each step title as a link to its
+`link` field (opened in a new tab); unlock to edit text and links inline.
+
 ## How data is stored
 
 Local data lives under `data/`, which is ignored by git and re-read on every
