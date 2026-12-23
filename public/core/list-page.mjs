@@ -122,12 +122,16 @@ export function createListPage(config) {
     });
   }
 
+  function syncSummary() {
+    updateSummary(lists, toggleCount, setStatus);
+  }
+
   function render() {
     const view = { locked, showFlagged: toggle.checked };
     listsRoot.replaceChildren(...lists.map((list) => renderList(list, view)));
     renderListOptions(lists, listSelect, addButton);
     renderSidebar();
-    updateSummary(lists, toggleCount, setStatus);
+    syncSummary();
     syncActiveLink();
   }
 
@@ -338,7 +342,7 @@ export function createListPage(config) {
         setStatus(`Could not save in this browser: ${error.message}`, true);
         return;
       }
-      updateSummary();
+      syncSummary();
       if (locked) render();
       else syncFieldCells(snapshot, previousValue, value);
       return;
@@ -359,7 +363,7 @@ export function createListPage(config) {
       const savedValue =
         typeof savedEntry?.[field] === "string" ? savedEntry[field] : value;
       lists = mapItem(lists, listId, entryId, { [field]: savedValue });
-      updateSummary();
+      syncSummary();
       if (locked) render();
       else syncFieldCells(snapshot, previousValue, savedValue);
     } catch (error) {

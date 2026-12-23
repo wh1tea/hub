@@ -81,6 +81,7 @@ const taskRenderer = createListRenderer({
   itemPlural: "steps",
   flagKey: "finished",
   flagWord: "finished",
+  pendingVerb: "to do",
   fields: [
     { name: "step", label: "Step", limit: 120, required: true },
     { name: "link", label: "Link", limit: 2000, unlockedOnly: true },
@@ -142,4 +143,29 @@ test("renderList keeps unlocked step text editable without an anchor", () => {
     assert.equal(cell.contentEditable, "plaintext-only");
     assert.equal(cell.textContent, "**数字与数学**");
   });
+});
+
+test("updateSummary counts lists and writes the status line", () => {
+  const count = { textContent: "" };
+  let status = "";
+  const setStatus = (message) => {
+    status = message;
+  };
+  taskRenderer.updateSummary(
+    [
+      { steps: [{ finished: true }, { finished: false }] },
+      { steps: [{ finished: true }] },
+    ],
+    count,
+    setStatus,
+  );
+  assert.equal(count.textContent, "2");
+  assert.equal(status, "1 to do, 2 finished · 2 lists");
+
+  taskRenderer.updateSummary([], count, setStatus);
+  assert.equal(count.textContent, "0");
+  assert.equal(
+    status,
+    "No lists yet. Import one or more task JSON files to start.",
+  );
 });
