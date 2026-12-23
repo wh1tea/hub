@@ -112,6 +112,56 @@ test("task API supports put, add and patch with link validation", async () => {
   assert.equal(badLink.status, 400);
 });
 
+test("task API keeps file links and the task slug across a write-back", async () => {
+  const fileLink = "file:///D:/notes/01-math-and-numbers.md";
+  const stepOf = (body, listId) =>
+    body.lists.find((list) => list.id === listId)?.steps?.[0];
+
+  const put = await send("/api/task/lists/js-words", "PUT", {
+    title: "JS Words",
+    steps: [
+      {
+        id: "s1",
+        step: "数字与数学",
+        link: fileLink,
+        task: "math-and-numbers",
+        finished: false,
+      },
+    ],
+  });
+  assert.equal(put.status, 200);
+  assert.equal(stepOf(put.body, "js-words").link, fileLink);
+  assert.equal(stepOf(put.body, "js-words").task, "math-and-numbers");
+
+  // A whole-list write-back is what the UI does when the current step moves.
+  const again = await send("/api/task/lists/js-words", "PUT", {
+    title: "JS Words",
+    steps: put.body.lists.find((list) => list.id === "js-words").steps,
+  });
+  assert.equal(again.status, 200);
+  assert.equal(stepOf(again.body, "js-words").link, fileLink);
+  assert.equal(stepOf(again.body, "js-words").task, "math-and-numbers");
+
+  const patched = await send(
+    "/api/task/lists/js-words/steps/s1",
+    "PATCH",
+    { link: "file:///D:/notes/02-strings.md" },
+  );
+  assert.equal(patched.status, 200);
+  assert.equal(
+    stepOf(patched.body, "js-words").link,
+    "file:///D:/notes/02-strings.md",
+  );
+  assert.equal(stepOf(patched.body, "js-words").task, "math-and-numbers");
+
+  const badLink = await send(
+    "/api/task/lists/js-words/steps/s1",
+    "PATCH",
+    { link: "D:/notes/plain-path.md" },
+  );
+  assert.equal(badLink.status, 400);
+});
+
 test("vocabulary API supports put, add and patch", async () => {
   await send("/api/vocab/lists/demo", "PUT", {
     title: "Demo",

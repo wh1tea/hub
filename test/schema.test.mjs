@@ -14,6 +14,7 @@ const taskConfig = {
     { name: "step", label: "Step", limit: 120, required: true },
     { name: "link", label: "Link", limit: 2000, unlockedOnly: true, url: true },
   ],
+  preserveFields: [{ name: "task", limit: 120 }],
 };
 
 function mockBrowser({ storage = {}, status = 200, body = {} } = {}) {
@@ -62,6 +63,47 @@ test("createListSchema normalizes items, drops invalid URLs and deduplicates ids
   assert.equal(lists[0].steps[1].link, "");
   assert.notEqual(lists[0].steps[0].id, lists[0].steps[1].id);
   assert.throws(() => schema.normalizeLists({}), /not a task file/);
+});
+
+test("createListSchema keeps file URLs and the preserved task slug", () => {
+  const schema = createListSchema(taskConfig);
+  const lists = schema.normalizeLists({
+    lists: [
+      {
+        id: "js-words",
+        title: "JS Words",
+        steps: [
+          {
+            id: "s1",
+            step: "数字与数学",
+            link: "file:///D:/notes/01-math-and-numbers.md",
+            task: "math-and-numbers",
+          },
+        ],
+      },
+    ],
+  });
+
+  const step = lists[0].steps[0];
+  assert.equal(step.link, "file:///D:/notes/01-math-and-numbers.md");
+  assert.equal(step.task, "math-and-numbers");
+});
+
+test("createListSchema drops unsafe links but keeps the task slug", () => {
+  const schema = createListSchema(taskConfig);
+  const lists = schema.normalizeLists({
+    lists: [
+      {
+        id: "demo",
+        steps: [
+          { id: "s1", step: "One", link: "javascript:alert(1)", task: "one" },
+        ],
+      },
+    ],
+  });
+
+  assert.equal(lists[0].steps[0].link, "");
+  assert.equal(lists[0].steps[0].task, "one");
 });
 
 test("createListSchema parses bundles and single-list documents", () => {

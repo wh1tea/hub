@@ -6,10 +6,15 @@ import { decodePart, sendJson, text } from "./http.mjs";
 import { createListStore } from "./list-store.mjs";
 
 const VERSION = 3;
-const isHttpUrl = (value) => {
+// A link may point at the web (http/https) or at a local file (file://).
+const isLinkUrl = (value) => {
   try {
     const parsed = new URL(value);
-    return parsed.protocol === "http:" || parsed.protocol === "https:";
+    return (
+      parsed.protocol === "http:" ||
+      parsed.protocol === "https:" ||
+      parsed.protocol === "file:"
+    );
   } catch {
     return false;
   }
@@ -17,7 +22,7 @@ const isHttpUrl = (value) => {
 
 const safeLink = (value) => {
   const raw = text(value, 2000);
-  return isHttpUrl(raw) ? raw : "";
+  return isLinkUrl(raw) ? raw : "";
 };
 
 function normalizeStep(item, usedIds) {
@@ -31,6 +36,7 @@ function normalizeStep(item, usedIds) {
     decision: text(item.decision, 800),
     note: text(item.note, 800),
     link: safeLink(item.link),
+    task: text(item.task, 120),
     finished: item.finished === true,
   };
 }
@@ -56,8 +62,8 @@ function getStore(ctx) {
         return { error: "link must be a string" };
       }
       const link = text(payload.link, 2000);
-      if (link && !isHttpUrl(link)) {
-        return { error: "link must be an http(s) URL" };
+      if (link && !isLinkUrl(link)) {
+        return { error: "link must be an http(s) or file URL" };
       }
       return { updates: { link } };
     },

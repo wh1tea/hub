@@ -30,3 +30,20 @@ export const isHttpUrl = (value) => {
     return false;
   }
 };
+
+/**
+ * A link may point at the web (http/https) or at a local file (file://).
+ * Everything else (javascript:, data:, plain paths) stays rejected.
+ */
+export const isLinkUrl = (value) => {
+  try {
+    const parsed = new URL(value);
+    return (
+      parsed.protocol === "http:" ||
+      parsed.protocol === "https:" ||
+      parsed.protocol === "file:"
+    );
+  } catch {
+    return false;
+  }
+};

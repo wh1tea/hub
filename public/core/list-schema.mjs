@@ -1,6 +1,6 @@
 // Pure normalization and import parsing for multi-list pages (Task, Vocabulary).
 
-import { newId, slugify, isHttpUrl } from "./text.mjs";
+import { newId, slugify, isLinkUrl } from "./text.mjs";
 
 export function createListSchema(config) {
   const {
@@ -9,6 +9,7 @@ export function createListSchema(config) {
     itemKey,
     flagKey,
     fields,
+    preserveFields = [],
     parseError,
     parseEmpty,
   } = config;
@@ -23,8 +24,13 @@ export function createListSchema(config) {
     for (const field of fields) {
       const raw = typeof input[field.name] === "string" ? input[field.name] : "";
       let value = raw.trim().slice(0, field.limit);
-      if (field.url && value && !isHttpUrl(value)) value = "";
+      if (field.url && value && !isLinkUrl(value)) value = "";
       values[field.name] = value;
+    }
+    // Data-only fields: kept in the payload, never rendered as a column.
+    for (const field of preserveFields) {
+      const raw = typeof input[field.name] === "string" ? input[field.name] : "";
+      values[field.name] = raw.trim().slice(0, field.limit);
     }
     if (!values[primary.name]) return null;
     if (usedIds.has(values.id)) values.id = newId();

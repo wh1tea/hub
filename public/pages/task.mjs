@@ -26,6 +26,8 @@ const { init, activate, refresh, focusList } = createListPage({
     { name: "note", label: "Note", limit: 800 },
     { name: "link", label: "Link", limit: 2000, unlockedOnly: true, url: true },
   ],
+  // Machine-readable slug for each step. Kept in the data, not shown.
+  preserveFields: [{ name: "task", limit: 120 }],
   addFields: ["step", "decision", "note"],
   downloadName: "task.json",
   parseError: "not a task file",
