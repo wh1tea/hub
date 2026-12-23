@@ -5,7 +5,8 @@ import { request, downloadJson } from "./http.mjs";
 import { createStatus } from "./status.mjs";
 import { createDualStore } from "./persistence.mjs";
 import { createListSchema } from "./list-schema.mjs";
-import { plain, newId, normalizeFieldText } from "./text.mjs";
+import { createListRenderer } from "./list-render.mjs";
+import { newId, normalizeFieldText } from "./text.mjs";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
@@ -13,7 +14,6 @@ export function createListPage(config) {
   const {
     pageSelector,
     prefix,
-    hashPage,
     api,
     version,
     kindLabel,
@@ -24,19 +24,10 @@ export function createListPage(config) {
     itemLabel,
     itemPlural,
     flagKey,
-    flagOff,
-    flagOn,
     flagWord,
-    pendingVerb,
-    fields,
     addFields,
     downloadName,
-    parseError,
-    parseEmpty,
     lockTitles,
-    numberColumn = false,
-    highlightCurrent = false,
-    prefixFlag = false,
   } = config;
 
   const {
@@ -52,6 +43,13 @@ export function createListPage(config) {
     legacyKey,
     itemKey,
   });
+  const {
+    currentIndex,
+    renderList,
+    renderListOptions,
+    updateSummary,
+    sidebarEntries,
+  } = createListRenderer(config);
   const page = document.querySelector(pageSelector);
   const q = (selector) => page.querySelector(selector);
   const setStatus = createStatus(q(`#${prefix}-status`));
@@ -75,206 +73,12 @@ export function createListPage(config) {
   let fieldSaveQueue = Promise.resolve();
 
   // -------------------------------------------------------------------------
-  // Rendering
+  // Rendering and active section sync
   // -------------------------------------------------------------------------
 
-  function itemCell(listId, entry, field) {
-    const node = document.createElement("td");
-    node.textContent = locked ? plain(entry[field.name]) : entry[field.name];
-    if (locked) return node;
-    node.contentEditable = "plaintext-only";
-    node.spellcheck = false;
-    node.dataset.list = listId;
-    node.dataset.id = entry.id;
-    node.dataset.field = field.name;
-    node.setAttribute("aria-label", `Edit ${field.name}`);
-    return node;
-  }
-
-  /** With prefixFlag, all entries before the current position are flagged. */
-  function currentIndex(list) {
-    const entries = list[itemKey];
-    const index = entries.findIndex((entry) => !entry[flagKey]);
-    return index === -1 ? entries.length : index;
-  }
-
-  function stepNav(list) {
-    const entries = list[itemKey];
-    const index = currentIndex(list);
-
-    const prev = Object.assign(document.createElement("button"), {
-      type: "button",
-      textContent: "<",
-      title: "Back to previous step",
-      disabled: index === 0,
-    });
-    prev.dataset.nav = "prev";
-    prev.dataset.list = list.id;
-    prev.setAttribute("aria-label", "Previous step");
-
-    const position = document.createElement("span");
-    position.className = "step-position";
-    position.textContent =
-      index < entries.length
-        ? `Step ${index + 1} / ${entries.length}`
-        : `Done · ${entries.length} / ${entries.length}`;
-
-    const next = Object.assign(document.createElement("button"), {
-      type: "button",
-      textContent: ">",
-      title: "Go to next step",
-      disabled: index === entries.length,
-    });
-    next.dataset.nav = "next";
-    next.dataset.list = list.id;
-    next.setAttribute("aria-label", "Next step");
-
-    const nav = document.createElement("div");
-    nav.className = "step-nav";
-    nav.append(prev, position, next);
-    return nav;
-  }
-
-  function renderList(list) {
-    const entries = list[itemKey];
-    const flagged = entries.filter((entry) => entry[flagKey]);
-    const numbered = entries.map((entry, index) => ({
-      entry,
-      number: index + 1,
-    }));
-    const visible = toggle.checked
-      ? numbered
-      : numbered.filter(({ entry }) => !entry[flagKey]);
-    // The current entry is the first unfinished one, i.e. the top row shown
-    // when the finished entries are hidden. It stays marked even when shown.
-    const currentId = highlightCurrent
-      ? (entries[currentIndex(list)]?.id ?? null)
-      : null;
-
-    const section = document.createElement("section");
-    section.className = "list";
-    section.id = `${prefix}-list-${list.id}`;
-    section.dataset.id = list.id;
-
-    const heading = document.createElement("h2");
-    heading.append(
-      document.createTextNode(plain(list.title)),
-      Object.assign(document.createElement("span"), {
-        className: "count",
-        textContent: `${entries.length} ${itemPlural} · ${flagged.length} ${flagWord}`,
-      }),
-    );
-    const header = document.createElement("div");
-    header.className = "list-header";
-    header.append(heading);
-    if (prefixFlag) header.append(stepNav(list));
-
-    const table = document.createElement("table");
-    const headRow = document.createElement("tr");
-    if (numberColumn) {
-      const th = document.createElement("th");
-      th.textContent = "#";
-      th.className = "row-number";
-      headRow.append(th);
-    }
-    const visibleFields = fields.filter((field) => !locked || !field.unlockedOnly);
-    for (const field of visibleFields) {
-      const th = document.createElement("th");
-      th.textContent = field.label;
-      headRow.append(th);
-    }
-    if (!prefixFlag) headRow.append(document.createElement("th"));
-    const head = document.createElement("thead");
-    head.append(headRow);
-
-    const body = document.createElement("tbody");
-    body.append(
-      ...visible.map(({ entry, number }) => {
-        const row = document.createElement("tr");
-        row.dataset[flagKey] = entry[flagKey] ? "true" : "false";
-        if (entry.id === currentId) {
-          row.dataset.current = "true";
-          row.setAttribute("aria-current", "step");
-        }
-
-        let actionCell = null;
-        if (!prefixFlag) {
-          const action = document.createElement("button");
-          action.type = "button";
-          action.dataset.id = entry.id;
-          action.dataset.list = list.id;
-          action.dataset[flagKey] = String(entry[flagKey]);
-          action.textContent = entry[flagKey] ? flagOn : flagOff;
-
-          actionCell = document.createElement("td");
-          actionCell.append(action);
-        }
-
-        const numberCell = numberColumn
-          ? Object.assign(document.createElement("td"), {
-              className: "row-number",
-              textContent: String(number),
-            })
-          : null;
-
-        row.append(
-          ...(numberCell ? [numberCell] : []),
-          ...visibleFields.map((field) => itemCell(list.id, entry, field)),
-          ...(actionCell ? [actionCell] : []),
-        );
-        return row;
-      }),
-    );
-
-    table.append(head, body);
-    section.append(header, table);
-    return section;
-  }
-
-  function renderListOptions() {
-    const previous = listSelect.value;
-    listSelect.replaceChildren(
-      ...lists.map((list) => {
-        const option = document.createElement("option");
-        option.value = list.id;
-        option.textContent = plain(list.title);
-        return option;
-      }),
-    );
-    const stillExists = lists.some((list) => list.id === previous);
-    if (stillExists) listSelect.value = previous;
-    else if (lists.length) listSelect.value = lists[0].id;
-    listSelect.disabled = !lists.length;
-    addButton.disabled = !lists.length;
-  }
-
-  function updateSummary() {
-    const flagged = lists.reduce(
-      (total, list) =>
-        total + list[itemKey].filter((entry) => entry[flagKey]).length,
-      0,
-    );
-    const total = lists.reduce((sum, list) => sum + list[itemKey].length, 0);
-    toggleCount.textContent = String(flagged);
-
-    if (!lists.length) {
-      setStatus(`No lists yet. Import one or more ${kindLabel} JSON files to start.`);
-    } else {
-      setStatus(
-        `${total - flagged} ${pendingVerb}, ${flagged} ${flagWord} · ${plural(lists.length, "list")}`,
-      );
-    }
-  }
-
   function renderSidebar() {
-    const entries = lists.map((list) => ({
-      id: list.id,
-      title: plain(list.title),
-      count: list[itemKey].length,
-      href: `#${hashPage}/${encodeURIComponent(list.id)}`,
-    }));
-    sidebar?.render(entries, "Lists");
-    if (!entries.length) activeListId = null;
+    sidebar?.render(sidebarEntries(lists), "Lists");
+    if (!lists.length) activeListId = null;
   }
 
   function setActiveLink(listId) {
@@ -317,10 +121,11 @@ export function createListPage(config) {
   }
 
   function render() {
-    listsRoot.replaceChildren(...lists.map(renderList));
-    renderListOptions();
+    const view = { locked, showFlagged: toggle.checked };
+    listsRoot.replaceChildren(...lists.map((list) => renderList(list, view)));
+    renderListOptions(lists, listSelect, addButton);
     renderSidebar();
-    updateSummary();
+    updateSummary(lists, toggleCount, setStatus);
     syncActiveLink();
   }
 
@@ -412,7 +217,7 @@ export function createListPage(config) {
     if (index === -1) return;
     const list = lists[index];
     const entries = list[itemKey];
-    const from = currentIndex(list);
+    const from = currentIndex(entries);
     const to = Math.max(0, Math.min(entries.length, from + delta));
     if (to === from) return;
 
