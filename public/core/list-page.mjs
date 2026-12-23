@@ -40,6 +40,7 @@ export function createListPage(config) {
     lockTitles,
     numberColumn = false,
     highlightCurrent = false,
+    prefixFlag = false,
   } = config;
 
   const primary = fields.find((field) => field.required);
@@ -63,6 +64,7 @@ export function createListPage(config) {
   let locked = true;
   let activeListId = null;
   let activeTick = false;
+  let navPending = false;
   let fieldSaveQueue = Promise.resolve();
 
   // -------------------------------------------------------------------------
@@ -167,6 +169,50 @@ export function createListPage(config) {
     return node;
   }
 
+  /** With prefixFlag, all entries before the current position are flagged. */
+  function currentIndex(list) {
+    const entries = list[itemKey];
+    const index = entries.findIndex((entry) => !entry[flagKey]);
+    return index === -1 ? entries.length : index;
+  }
+
+  function stepNav(list) {
+    const entries = list[itemKey];
+    const index = currentIndex(list);
+
+    const prev = Object.assign(document.createElement("button"), {
+      type: "button",
+      textContent: "<",
+      title: "Back to previous step",
+      disabled: index === 0,
+    });
+    prev.dataset.nav = "prev";
+    prev.dataset.list = list.id;
+    prev.setAttribute("aria-label", "Previous step");
+
+    const position = document.createElement("span");
+    position.className = "step-position";
+    position.textContent =
+      index < entries.length
+        ? `Step ${index + 1} / ${entries.length}`
+        : `Done · ${entries.length} / ${entries.length}`;
+
+    const next = Object.assign(document.createElement("button"), {
+      type: "button",
+      textContent: ">",
+      title: "Go to next step",
+      disabled: index === entries.length,
+    });
+    next.dataset.nav = "next";
+    next.dataset.list = list.id;
+    next.setAttribute("aria-label", "Next step");
+
+    const nav = document.createElement("div");
+    nav.className = "step-nav";
+    nav.append(prev, position, next);
+    return nav;
+  }
+
   function renderList(list) {
     const entries = list[itemKey];
     const flagged = entries.filter((entry) => entry[flagKey]);
@@ -180,7 +226,7 @@ export function createListPage(config) {
     // The current entry is the first unfinished one, i.e. the top row shown
     // when the finished entries are hidden. It stays marked even when shown.
     const currentId = highlightCurrent
-      ? (entries.find((entry) => !entry[flagKey])?.id ?? null)
+      ? (entries[currentIndex(list)]?.id ?? null)
       : null;
 
     const section = document.createElement("section");
@@ -196,6 +242,10 @@ export function createListPage(config) {
         textContent: `${entries.length} ${itemPlural} · ${flagged.length} ${flagWord}`,
       }),
     );
+    const header = document.createElement("div");
+    header.className = "list-header";
+    header.append(heading);
+    if (prefixFlag) header.append(stepNav(list));
 
     const table = document.createElement("table");
     const headRow = document.createElement("tr");
@@ -211,7 +261,7 @@ export function createListPage(config) {
       th.textContent = field.label;
       headRow.append(th);
     }
-    headRow.append(document.createElement("th"));
+    if (!prefixFlag) headRow.append(document.createElement("th"));
     const head = document.createElement("thead");
     head.append(headRow);
 
@@ -225,15 +275,18 @@ export function createListPage(config) {
           row.setAttribute("aria-current", "step");
         }
 
-        const action = document.createElement("button");
-        action.type = "button";
-        action.dataset.id = entry.id;
-        action.dataset.list = list.id;
-        action.dataset[flagKey] = String(entry[flagKey]);
-        action.textContent = entry[flagKey] ? flagOn : flagOff;
+        let actionCell = null;
+        if (!prefixFlag) {
+          const action = document.createElement("button");
+          action.type = "button";
+          action.dataset.id = entry.id;
+          action.dataset.list = list.id;
+          action.dataset[flagKey] = String(entry[flagKey]);
+          action.textContent = entry[flagKey] ? flagOn : flagOff;
 
-        const actionCell = document.createElement("td");
-        actionCell.append(action);
+          actionCell = document.createElement("td");
+          actionCell.append(action);
+        }
 
         const numberCell = numberColumn
           ? Object.assign(document.createElement("td"), {
@@ -245,14 +298,14 @@ export function createListPage(config) {
         row.append(
           ...(numberCell ? [numberCell] : []),
           ...visibleFields.map((field) => itemCell(list.id, entry, field)),
-          actionCell,
+          ...(actionCell ? [actionCell] : []),
         );
         return row;
       }),
     );
 
     table.append(head, body);
-    section.append(heading, table);
+    section.append(header, table);
     return section;
   }
 
@@ -462,6 +515,69 @@ export function createListPage(config) {
         // Keep the original error visible if reloading also fails.
       }
       setStatus(`Could not save: ${error.message}`, true);
+    }
+  }
+
+  /** Shift the current position, flagging every entry before it as done. */
+  async function moveCurrent(listId, delta) {
+    if (navPending) return;
+    const index = lists.findIndex((list) => list.id === listId);
+    if (index === -1) return;
+    const list = lists[index];
+    const entries = list[itemKey];
+    const from = currentIndex(list);
+    const to = Math.max(0, Math.min(entries.length, from + delta));
+    if (to === from) return;
+
+    const nextList = {
+      ...list,
+      [itemKey]: entries.map((entry, i) => ({
+        ...entry,
+        [flagKey]: i < to,
+      })),
+    };
+    const nextLists = lists.map((item, i) => (i === index ? nextList : item));
+
+    if (mode === "local") {
+      const previous = lists;
+      lists = nextLists;
+      try {
+        saveLocal();
+      } catch (error) {
+        lists = previous;
+        setStatus(`Could not save in this browser: ${error.message}`, true);
+        return;
+      }
+      render();
+      return;
+    }
+
+    navPending = true;
+    try {
+      const data = await request(`${api}/${encodeURIComponent(listId)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          version,
+          id: nextList.id,
+          title: nextList.title,
+          [itemKey]: nextList[itemKey],
+        }),
+      });
+      lists = normalizeLists(data);
+      render();
+    } catch (error) {
+      setStatus(`Could not save: ${error.message}`, true);
+      // The server is the source of truth; reload instead of showing stale rows.
+      try {
+        lists = normalizeLists(await request(api));
+        render();
+      } catch {
+        // Keep the original error visible if reloading also fails.
+      }
+      setStatus(`Could not save: ${error.message}`, true);
+    } finally {
+      navPending = false;
     }
   }
 
@@ -719,6 +835,11 @@ export function createListPage(config) {
   });
 
   listsRoot.addEventListener("click", (event) => {
+    const nav = event.target.closest("button[data-nav]");
+    if (nav) {
+      moveCurrent(nav.dataset.list, nav.dataset.nav === "prev" ? -1 : 1);
+      return;
+    }
     const button = event.target.closest("button[data-id]");
     if (!button) return;
     updateFlag(

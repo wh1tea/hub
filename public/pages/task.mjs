@@ -36,6 +36,7 @@ const { init, activate, refresh, focusList } = createListPage({
   },
   numberColumn: true,
   highlightCurrent: true,
+  prefixFlag: true,
 });
 
 export { init, activate, refresh, focusList };

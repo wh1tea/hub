@@ -139,7 +139,6 @@ td {
 th {
   white-space: nowrap;
 }
-#task-lists td:last-child,
 #vocab-lists td:last-child,
 #ideas-table td:last-child {
   white-space: nowrap;
@@ -149,8 +148,16 @@ th {
   margin-top: 1.5rem;
   scroll-margin-top: 4rem;
 }
+.list-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
 .list h2 {
-  margin: 0 0 0.4rem;
+  margin: 0;
   font-size: 1.1rem;
 }
 .count {
@@ -158,6 +165,30 @@ th {
   color: var(--muted);
   font-size: 0.85rem;
   font-weight: normal;
+}
+.step-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.step-nav button {
+  min-width: 1.75rem;
+  padding: 0.1rem 0.4rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.step-nav button:disabled,
+.step-nav button:disabled:hover {
+  opacity: 0.4;
+  cursor: default;
+  border-color: var(--line);
+}
+.step-position {
+  min-width: 5.5rem;
+  text-align: center;
 }
 tr[data-finished="true"] td:not(:last-child),
 tr[data-remembered="true"] td:not(:last-child) {
