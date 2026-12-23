@@ -34,9 +34,7 @@ const { init, activate, refresh, focusList } = createListPage({
     locked: "Unlock to edit task text",
     unlocked: "Lock to prevent editing",
   },
-  numberColumn: true,
-  highlightCurrent: true,
-  prefixFlag: true,
+  stepMode: "progress",
 });
 
 export { init, activate, refresh, focusList };

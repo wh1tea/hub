@@ -11,9 +11,7 @@ const renderer = createListRenderer({
   flagKey: "finished",
   flagWord: "finished",
   fields: [{ name: "step", label: "Step", limit: 120, required: true }],
-  numberColumn: true,
-  highlightCurrent: true,
-  prefixFlag: true,
+  stepMode: "progress",
 });
 
 test("currentIndex is the first unfinished entry", () => {

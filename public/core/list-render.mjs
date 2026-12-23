@@ -17,12 +17,14 @@ export function createListRenderer(config) {
     flagWord,
     pendingVerb,
     fields,
-    numberColumn = false,
-    highlightCurrent = false,
-    prefixFlag = false,
+    stepMode = "toggle",
   } = config;
 
-  /** With prefixFlag, all entries before the current position are flagged. */
+  // "progress" mode: numbered steps, current-step highlight, < > navigation,
+  // and flags derived as a prefix of the ordered items.
+  const progress = stepMode === "progress";
+
+  /** With progress mode, all entries before the current position are flagged. */
   function currentIndex(entries) {
     const index = entries.findIndex((entry) => !entry[flagKey]);
     return index === -1 ? entries.length : index;
@@ -88,7 +90,7 @@ export function createListRenderer(config) {
     // The current entry is the first unfinished one, i.e. the top row shown
     // when the finished entries are hidden. It stays marked even when shown.
     const index = currentIndex(entries);
-    const currentId = highlightCurrent ? (entries[index]?.id ?? null) : null;
+    const currentId = progress ? (entries[index]?.id ?? null) : null;
 
     const section = document.createElement("section");
     section.className = "list";
@@ -106,11 +108,11 @@ export function createListRenderer(config) {
     const header = document.createElement("div");
     header.className = "list-header";
     header.append(heading);
-    if (prefixFlag) header.append(stepNav(list, entries, index));
+    if (progress) header.append(stepNav(list, entries, index));
 
     const table = document.createElement("table");
     const headRow = document.createElement("tr");
-    if (numberColumn) {
+    if (progress) {
       const th = document.createElement("th");
       th.textContent = "#";
       th.className = "row-number";
@@ -122,7 +124,7 @@ export function createListRenderer(config) {
       th.textContent = field.label;
       headRow.append(th);
     }
-    if (!prefixFlag) headRow.append(document.createElement("th"));
+    if (!progress) headRow.append(document.createElement("th"));
     const head = document.createElement("thead");
     head.append(headRow);
 
@@ -137,7 +139,7 @@ export function createListRenderer(config) {
         }
 
         let actionCell = null;
-        if (!prefixFlag) {
+        if (!progress) {
           const action = document.createElement("button");
           action.type = "button";
           action.dataset.id = entry.id;
@@ -149,7 +151,7 @@ export function createListRenderer(config) {
           actionCell.append(action);
         }
 
-        const numberCell = numberColumn
+        const numberCell = progress
           ? Object.assign(document.createElement("td"), {
               className: "row-number",
               textContent: String(number),

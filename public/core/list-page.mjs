@@ -28,7 +28,9 @@ export function createListPage(config) {
     addFields,
     downloadName,
     lockTitles,
+    stepMode = "toggle",
   } = config;
+  const progressMode = stepMode === "progress";
 
   const {
     primary,
@@ -212,7 +214,7 @@ export function createListPage(config) {
 
   /** Shift the current position, flagging every entry before it as done. */
   async function moveCurrent(listId, delta) {
-    if (navPending) return;
+    if (!progressMode || navPending) return;
     const index = lists.findIndex((list) => list.id === listId);
     if (index === -1) return;
     const list = lists[index];
@@ -532,6 +534,7 @@ export function createListPage(config) {
       moveCurrent(nav.dataset.list, nav.dataset.nav === "prev" ? -1 : 1);
       return;
     }
+    if (progressMode) return;
     const button = event.target.closest("button[data-id]");
     if (!button) return;
     updateFlag(
