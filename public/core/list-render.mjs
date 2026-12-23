@@ -34,6 +34,7 @@ export function createListRenderer(config) {
 
   function itemCell(listId, entry, field, locked) {
     const node = document.createElement("td");
+    node.dataset.field = field.name;
     const href =
       locked && linkField && field === primary ? entry[linkField] : "";
     if (href && isLinkUrl(href)) {
@@ -53,7 +54,6 @@ export function createListRenderer(config) {
     node.spellcheck = false;
     node.dataset.list = listId;
     node.dataset.id = entry.id;
-    node.dataset.field = field.name;
     node.setAttribute("aria-label", `Edit ${field.name}`);
     return node;
   }
