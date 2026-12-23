@@ -3,13 +3,9 @@
 
 import { request, downloadJson } from "./http.mjs";
 import { createStatus } from "./status.mjs";
-import {
-  plain,
-  newId,
-  slugify,
-  normalizeFieldText,
-  isHttpUrl,
-} from "./text.mjs";
+import { createDualStore } from "./persistence.mjs";
+import { createListSchema } from "./list-schema.mjs";
+import { plain, newId, normalizeFieldText } from "./text.mjs";
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
@@ -43,7 +39,19 @@ export function createListPage(config) {
     prefixFlag = false,
   } = config;
 
-  const primary = fields.find((field) => field.required);
+  const {
+    primary,
+    normalizeList,
+    normalizeLists,
+    parseFile,
+  } = createListSchema(config);
+  const store = createDualStore({
+    api,
+    storageKey: listsKey,
+    version,
+    legacyKey,
+    itemKey,
+  });
   const page = document.querySelector(pageSelector);
   const q = (selector) => page.querySelector(selector);
   const setStatus = createStatus(q(`#${prefix}-status`));
@@ -60,7 +68,6 @@ export function createListPage(config) {
 
   let sidebar = null;
   let lists = [];
-  let mode = "api";
   let locked = true;
   let activeListId = null;
   let activeTick = false;
@@ -68,93 +75,8 @@ export function createListPage(config) {
   let fieldSaveQueue = Promise.resolve();
 
   // -------------------------------------------------------------------------
-  // Normalization
-  // -------------------------------------------------------------------------
-
-  function normalizeItem(input, usedIds) {
-    if (!input || typeof input !== "object") return null;
-    const values = {
-      id: typeof input.id === "string" && input.id ? input.id : newId(),
-      [flagKey]: input[flagKey] === true,
-    };
-    for (const field of fields) {
-      const raw = typeof input[field.name] === "string" ? input[field.name] : "";
-      let value = raw.trim().slice(0, field.limit);
-      if (field.url && value && !isHttpUrl(value)) value = "";
-      values[field.name] = value;
-    }
-    if (!values[primary.name]) return null;
-    if (usedIds.has(values.id)) values.id = newId();
-    usedIds.add(values.id);
-    return values;
-  }
-
-  function normalizeItems(source) {
-    if (!Array.isArray(source)) throw new Error(parseError);
-    const usedIds = new Set();
-    return source
-      .map((item) => normalizeItem(item, usedIds))
-      .filter(Boolean);
-  }
-
-  function normalizeList(input, fallback = {}) {
-    const rawTitle = typeof input?.title === "string" ? input.title.trim() : "";
-    const title = (rawTitle || fallback.title || kindLabel).slice(0, 120);
-    const rawId =
-      typeof input?.id === "string" && input.id.trim()
-        ? input.id
-        : rawTitle || fallback.id || fallback.title || title;
-    const id = slugify(rawId) || `list-${newId()}`;
-    return {
-      id,
-      title,
-      [itemKey]: normalizeItems(input?.[itemKey]),
-    };
-  }
-
-  function normalizeLists(data) {
-    if (!data || !Array.isArray(data.lists)) throw new Error(parseError);
-    return data.lists.map((item) => {
-      if (!item || !Array.isArray(item[itemKey])) {
-        throw new Error(`every list needs a ${itemKey} array`);
-      }
-      return normalizeList(item);
-    });
-  }
-
-  /** One file may hold one list, a legacy single-list document, or a bundle. */
-  function parseFile(input, fileName) {
-    const stem = fileName.replace(/\.json$/i, "") || kindLabel;
-    if (!input || typeof input !== "object") throw new Error(parseError);
-
-    if (Array.isArray(input.lists)) {
-      if (!input.lists.length) throw new Error(parseEmpty);
-      return input.lists.map((item, index) => {
-        if (!item || !Array.isArray(item[itemKey])) {
-          throw new Error(`list ${index + 1} needs a ${itemKey} array`);
-        }
-        const hasName = Boolean(item.title || item.id);
-        const fallback =
-          input.lists.length > 1 && !hasName
-            ? { title: `${stem} ${index + 1}`, id: `${stem}-${index + 1}` }
-            : { title: stem, id: stem };
-        return normalizeList(item, fallback);
-      });
-    }
-
-    if (Array.isArray(input) || Array.isArray(input[itemKey])) {
-      return [normalizeList(input, { title: stem, id: stem })];
-    }
-    throw new Error(parseError);
-  }
-
-  // -------------------------------------------------------------------------
   // Rendering
   // -------------------------------------------------------------------------
-
-  function saveLocal() {
-    localStorage.setItem(listsKey, JSON.stringify({ version, lists }));
-  }
 
   function itemCell(listId, entry, field) {
     const node = document.createElement("td");
@@ -406,59 +328,24 @@ export function createListPage(config) {
   // Loading
   // -------------------------------------------------------------------------
 
-  function loadLocal() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(listsKey) ?? "null");
-      if (saved) {
-        lists = normalizeLists(saved);
-        render();
-        return;
-      }
-    } catch {
-      // Fall through to the previous single-list format, then an empty page.
-    }
-
-    try {
-      const legacy = JSON.parse(localStorage.getItem(legacyKey) ?? "null");
-      if (legacy && Array.isArray(legacy[itemKey])) {
-        lists = [normalizeList(legacy, { title: kindLabel, id: kindLabel })];
-        render();
-        return;
-      }
-    } catch {
-      // Ignore unreadable legacy data and start empty.
-    }
-
-    lists = [];
-    render();
-  }
-
   async function load() {
-    let response = null;
+    let data;
     try {
-      response = await fetch(api);
-    } catch {
-      // No server (e.g. opened from GitHub Pages or a file path): use local data.
+      data = await store.load();
+    } catch (error) {
+      setStatus(error.message, true);
+      return;
     }
-
-    if (response?.ok) {
-      try {
-        mode = "api";
-        lists = normalizeLists(await response.json());
-        render();
-      } catch (error) {
+    try {
+      lists = data ? normalizeLists(data) : [];
+    } catch (error) {
+      if (store.mode === "api") {
         setStatus(`Could not load lists: ${error.message}`, true);
+        return;
       }
-      return;
+      lists = [];
     }
-
-    if (response && response.status !== 404) {
-      setStatus(`Could not load lists: HTTP ${response.status}`, true);
-      return;
-    }
-
-    mode = "local";
-    loadLocal();
+    render();
   }
 
   // -------------------------------------------------------------------------
@@ -480,11 +367,11 @@ export function createListPage(config) {
   }
 
   async function updateFlag(listId, entryId, flagged) {
-    if (mode === "local") {
+    if (store.mode === "local") {
       const previous = lists;
       lists = mapItem(lists, listId, entryId, { [flagKey]: flagged });
       try {
-        saveLocal();
+        store.saveLocal({ lists });
       } catch (error) {
         lists = previous;
         setStatus(`Could not save in this browser: ${error.message}`, true);
@@ -538,11 +425,11 @@ export function createListPage(config) {
     };
     const nextLists = lists.map((item, i) => (i === index ? nextList : item));
 
-    if (mode === "local") {
+    if (store.mode === "local") {
       const previous = lists;
       lists = nextLists;
       try {
-        saveLocal();
+        store.saveLocal({ lists });
       } catch (error) {
         lists = previous;
         setStatus(`Could not save in this browser: ${error.message}`, true);
@@ -633,11 +520,11 @@ export function createListPage(config) {
       return;
     }
 
-    if (mode === "local") {
+    if (store.mode === "local") {
       const previousLists = lists;
       lists = mapItem(lists, listId, entryId, { [field]: value });
       try {
-        saveLocal();
+        store.saveLocal({ lists });
       } catch (error) {
         lists = previousLists;
         revertFieldCell(snapshot, previousValue);
@@ -739,7 +626,7 @@ export function createListPage(config) {
         : `Import ${summary}? Existing lists are kept.`;
       if (!window.confirm(message)) return;
 
-      if (mode === "api") {
+      if (store.mode === "api") {
         for (const list of incoming) {
           const data = await request(`${api}/${encodeURIComponent(list.id)}`, {
             method: "PUT",
@@ -760,7 +647,7 @@ export function createListPage(config) {
         }
         lists = next;
         try {
-          saveLocal();
+          store.saveLocal({ lists });
         } catch (error) {
           lists = previous;
           throw new Error(`could not save in this browser: ${error.message}`);
@@ -795,7 +682,7 @@ export function createListPage(config) {
     );
     if (!entry[primary.name]) return;
 
-    if (mode === "local") {
+    if (store.mode === "local") {
       const previous = lists;
       lists = mapList(lists, listId, (list) => ({
         [itemKey]: [
@@ -804,7 +691,7 @@ export function createListPage(config) {
         ],
       }));
       try {
-        saveLocal();
+        store.saveLocal({ lists });
       } catch (error) {
         lists = previous;
         setStatus(`Could not save in this browser: ${error.message}`, true);

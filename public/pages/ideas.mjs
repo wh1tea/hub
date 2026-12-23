@@ -2,6 +2,7 @@
 
 import { request, downloadJson } from "../core/http.mjs";
 import { createStatus } from "../core/status.mjs";
+import { createDualStore } from "../core/persistence.mjs";
 import { plain, normalizeFieldText } from "../core/text.mjs";
 
 const API = "/api/ideas";
@@ -20,9 +21,10 @@ const filterClear = q("#ideas-filter-clear");
 const fileInput = q("#ideas-file");
 const addForm = q("#ideas-add");
 
+const store = createDualStore({ api: API, storageKey: IDEAS_KEY, version: 2 });
+
 let sidebar = null;
 let ideas = [];
-let mode = "api";
 let filter = "";
 
 // Accept our own export and a bare array; drop broken rows, keep ids unique.
@@ -50,7 +52,7 @@ function normalizeList(input) {
 }
 
 function saveLocal() {
-  localStorage.setItem(IDEAS_KEY, JSON.stringify({ version: 2, ideas }));
+  store.saveLocal({ ideas });
 }
 
 function newId() {
@@ -136,7 +138,7 @@ function render() {
 
   filterClear.hidden = !filter;
   const done = ideas.filter((idea) => idea.status === "Done").length;
-  const suffix = mode === "local" ? " · local" : "";
+  const suffix = store.mode === "local" ? " · local" : "";
   const scope = filter ? ` · ${filter}` : "";
   setStatus(`${ideas.length} ideas, ${done} done${suffix}${scope}`);
   renderSidebar();
@@ -162,7 +164,7 @@ async function saveField(row, field, value) {
   idea[field] = value;
 
   try {
-    if (mode === "local") {
+    if (store.mode === "local") {
       saveLocal();
     } else {
       await request(`${API}/${encodeURIComponent(idea.id)}`, {
@@ -200,7 +202,7 @@ async function insertBelow(row) {
   const after = row ? findIdea(row.dataset.id) : null;
   const at = after ? ideas.indexOf(after) + 1 : ideas.length;
 
-  if (mode === "local") {
+  if (store.mode === "local") {
     const entry = {
       id: newId(), content: "", tags: "",
       status: filter || "Backlog", notes: "",
@@ -238,7 +240,7 @@ async function deleteIdea(row) {
   const idea = findIdea(row.dataset.id);
   if (!idea || !window.confirm(`Delete idea #${idea.id}?`)) return;
 
-  if (mode === "local") {
+  if (store.mode === "local") {
     ideas = ideas.filter((item) => item.id !== idea.id);
     try {
       saveLocal();
@@ -298,7 +300,7 @@ async function importIdeas(file) {
     const message = `Replace the current ${ideas.length} ideas with ${incoming.length} from ${file.name}?`;
     if (!window.confirm(message)) return;
 
-    if (mode === "api") {
+    if (store.mode === "api") {
       ideas = normalizeList(await request(API, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -322,7 +324,7 @@ async function clearIdeas() {
   if (!ideas.length) return;
   if (!window.confirm("Clear the whole list, keeping one empty row?")) return;
   try {
-    if (mode === "api") {
+    if (store.mode === "api") {
       ideas = normalizeList(await request(API, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -344,41 +346,24 @@ async function clearIdeas() {
   }
 }
 
-function loadLocal() {
+async function load() {
+  let data;
   try {
-    ideas = normalizeList(JSON.parse(localStorage.getItem(IDEAS_KEY) ?? "[]"));
-  } catch {
+    data = await store.load();
+  } catch (error) {
+    setStatus(error.message, true);
+    return;
+  }
+  try {
+    ideas = normalizeList(data ?? []);
+  } catch (error) {
+    if (store.store.mode === "api") {
+      setStatus(`Could not load ideas: ${error.message}`, true);
+      return;
+    }
     ideas = [];
   }
   render();
-}
-
-async function load() {
-  let response = null;
-  try {
-    response = await fetch(API);
-  } catch {
-    // No server (e.g. a static host or a file path): use browser data.
-  }
-
-  if (response?.ok) {
-    try {
-      mode = "api";
-      ideas = normalizeList(await response.json());
-      render();
-    } catch (error) {
-      setStatus(`Could not load ideas: ${error.message}`, true);
-    }
-    return;
-  }
-
-  if (response && response.status !== 404) {
-    setStatus(`Could not load ideas: HTTP ${response.status}`, true);
-    return;
-  }
-
-  mode = "local";
-  loadLocal();
 }
 
 export function activate({ sidebar: sidebarController }) {
@@ -419,7 +404,7 @@ export function init({ sidebar: sidebarController }) {
 
     const visibleAfterAdd = !filter || filter === payload.status;
 
-    if (mode === "local") {
+    if (store.mode === "local") {
       ideas = [...ideas, { id: newId(), ...payload }];
       try {
         saveLocal();
