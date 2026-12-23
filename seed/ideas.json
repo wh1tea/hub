@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "ideas": [
+    {
+      "id": 1,
+      "content": "Example idea",
+      "tags": "example",
+      "status": "Backlog",
+      "notes": ""
+    }
+  ]
+}
