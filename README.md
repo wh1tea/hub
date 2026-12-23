@@ -1,9 +1,11 @@
 # Hub
 
-A single local app combining **Task**, **Vocabulary** and **Ideas**. Switch pages
-from the top-left navigation (`Task / Vocabulary / Ideas`). All three pages share
-the same controls: a fixed bottom-right ball that opens a navigation panel,
-Import/Export, and an add form; each page keeps its own data format.
+A single local app combining **Task**, **Vocabulary**, **Ideas** and **Log**.
+Switch pages from the top-left navigation (`Task / Vocabulary / Ideas / Log`).
+All pages share the same controls: a fixed bottom-right ball that opens a
+navigation panel, Import/Export, and an add form; each page keeps its own data
+format. On the Log page every added entry is automatically stamped with the
+current local time (`HH:mm YYYY/MM/DD`).
 
 ## Run
 
@@ -19,6 +21,7 @@ to install. Set `PORT` to override the default port.
 | Task | `#task` (or `#task/<listId>`) | Lists | `public/pages/task.mjs` |
 | Vocabulary | `#vocabulary` (or `#vocabulary/<listId>`) | Lists | `public/pages/vocab.mjs` |
 | Ideas | `#ideas` (or `#ideas/<status>`) | Statuses (filter) | `public/pages/ideas.mjs` |
+| Log | `#log` (or `#log/<listId>`) | Lists | `public/pages/log.mjs` |
 
 Page switching is client-side; the active page is loaded once and refreshed when
 you return to it. Theme (`hub.theme`), the floating ball and the navigation panel
@@ -35,6 +38,7 @@ request. Each file can also be edited by hand and refreshed in the browser.
     data/task/*.json    one task list per file: { version, id, title, steps }
     data/vocab/*.json   one vocabulary list per file: { version, id, title, words }
     data/ideas.json     single ideas document: { version, ideas }
+    data/log/*.json     one log list per file: { version, id, title, entries }
 
 On first run, `data/ideas.json` adopts `seed/ideas.json` (the migrated legacy
 ideas) if no local file exists. Mutations are serialized and written through an
@@ -47,14 +51,15 @@ atomic temp-file replace, so a crash cannot leave a half-written file.
 | `/api/task/lists` | `GET`, `PUT /:id`, `POST /:id/steps`, `PATCH /:id/steps/:stepId` |
 | `/api/vocab/lists` | `GET`, `PUT /:id`, `POST /:id/words`, `PATCH /:id/words/:wordId` |
 | `/api/ideas` | `GET`, `POST`, `PUT`, `PATCH /:id`, `DELETE /:id` |
+| `/api/log/lists` | `GET`, `PUT /:id`, `POST /:id/entries`, `PATCH /:id/entries/:entryId` |
 
 ## Offline / static hosting (GitHub Pages)
 
 `public/` is a self-contained static site: `index.html`, `style.css`, `app.js`,
 `core/` and `pages/`. On a static host there is no API, so each page falls back
 to browser `localStorage` using its original storage keys
-(`task.lists`, `vocabulary.lists`, `ideas.items`). Export on one device, copy the
-JSON file, and Import it on another.
+(`task.lists`, `vocabulary.lists`, `ideas.items`, `log.lists`). Export on one
+device, copy the JSON file, and Import it on another.
 
 ## Layout
 
@@ -64,11 +69,12 @@ JSON file, and Import it on another.
     src/server/task.mjs         task domain rules and routes
     src/server/vocab.mjs        vocabulary domain rules and routes
     src/server/ideas.mjs        ideas API
+    src/server/log.mjs          log domain rules and routes (auto timestamp)
     public/index.html           SPA shell and page markup
     public/style.css            shared styles
     public/app.js               router, theme, sidebar wiring
     public/core/                http, text, status, sidebar, list-page controller
-    public/pages/               task, vocab and ideas page modules
+    public/pages/               task, vocab, ideas and log page modules
     seed/ideas.json             initial ideas adopted on first run
     data/                       local data (ignored by git)
     start.bat                   launch and open the browser
