@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Local hub for Task, Vocabulary and Ideas",
   "scripts": {
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=18"

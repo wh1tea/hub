@@ -13,7 +13,7 @@ import { routeIdeas } from "./src/server/ideas.mjs";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 const PUBLIC = join(ROOT, "public");
-const DATA_DIR = join(ROOT, "data");
+const DATA_DIR = process.env.DATA_DIR ?? join(ROOT, "data");
 const HOST = "127.0.0.1";
 const PORT = Number(process.env.PORT ?? 2027);
 

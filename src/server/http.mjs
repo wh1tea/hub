@@ -58,16 +58,18 @@ export function readBody(request) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
+    let tooLarge = false;
     request.on("data", (chunk) => {
       size += chunk.length;
       if (size > MAX_BODY) {
-        reject(fail(413, "body too large"));
-        request.destroy();
+        tooLarge = true;
+        chunks.length = 0;
         return;
       }
       chunks.push(chunk);
     });
     request.on("end", () => {
+      if (tooLarge) return reject(fail(413, "body too large"));
       if (!size) return resolve({});
       try {
         resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
