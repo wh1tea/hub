@@ -10,6 +10,7 @@ import { sendJson, serveStatic } from "./src/server/http.mjs";
 import { routeTask } from "./src/server/task.mjs";
 import { routeVocab } from "./src/server/vocab.mjs";
 import { routeIdeas } from "./src/server/ideas.mjs";
+import { routeLog } from "./src/server/log.mjs";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 const PUBLIC = join(ROOT, "public");
@@ -35,6 +36,9 @@ async function route(request, response) {
     }
     if (pathname === "/api/ideas" || pathname.startsWith("/api/ideas/")) {
       return routeIdeas(request, response, pathname, method, ctx);
+    }
+    if (pathname === "/api/log" || pathname.startsWith("/api/log/")) {
+      return routeLog(request, response, pathname, method, ctx);
     }
     return sendJson(response, 404, { error: "not found" });
   }

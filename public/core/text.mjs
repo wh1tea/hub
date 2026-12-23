@@ -22,6 +22,12 @@ export const normalizeFieldText = (value) =>
     .replace(/\r\n?/g, "\n")
     .trim();
 
+/** Format a local date as `HH:mm YYYY/MM/DD`, matching the Log source file. */
+export const formatTimestamp = (date = new Date()) => {
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${pad(date.getHours())}:${pad(date.getMinutes())} ${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())}`;
+};
+
 export const isHttpUrl = (value) => {
   try {
     const parsed = new URL(value);

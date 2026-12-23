@@ -11,6 +11,7 @@
         localStorage.getItem("task.theme") ??
         localStorage.getItem("vocabulary.theme") ??
         localStorage.getItem("ideas.theme") ??
+        localStorage.getItem("log.theme") ??
         (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
     </script>
   </head>
@@ -20,6 +21,7 @@
         <a href="#task" data-page="task">Task</a>
         <a href="#vocabulary" data-page="vocabulary">Vocabulary</a>
         <a href="#ideas" data-page="ideas">Ideas</a>
+        <a href="#log" data-page="log">Log</a>
       </nav>
       <button id="theme" type="button">Dark</button>
     </div>
@@ -173,6 +175,53 @@
             <input name="tags" placeholder="Tags" aria-label="Tags" />
             <select name="status" aria-label="Status"></select>
             <input name="notes" placeholder="Notes" aria-label="Notes" />
+            <button type="submit">Add</button>
+          </form>
+        </main>
+      </section>
+      <section id="page-log" class="page" data-page="log" hidden>
+        <header>
+          <h1>Log</h1>
+          <p id="log-status" role="status">Loading…</p>
+          <label
+            ><input id="log-show-archived" type="checkbox" /> Show archived
+            (<span id="log-archived-count">0</span>)</label
+          >
+          <div class="header-actions">
+            <button id="log-lock-toggle" type="button" aria-controls="log-lists">
+              Unlock
+            </button>
+          </div>
+        </header>
+
+        <main>
+          <div id="log-lists"></div>
+
+          <div class="data-actions">
+            <button id="log-export" type="button">Export</button>
+            <button id="log-import" type="button">Import</button>
+            <input
+              id="log-file"
+              type="file"
+              accept="application/json,.json"
+              multiple
+              hidden
+            />
+          </div>
+
+          <form id="log-add" class="add-form" autocomplete="off">
+            <select
+              id="log-list-select"
+              name="list"
+              aria-label="Log list"
+              required
+            ></select>
+            <input
+              name="content"
+              placeholder="Content"
+              aria-label="Content"
+              required
+            />
             <button type="submit">Add</button>
           </form>
         </main>

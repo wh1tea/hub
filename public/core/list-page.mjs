@@ -26,6 +26,7 @@ export function createListPage(config) {
     flagKey,
     flagWord,
     addFields,
+    autoAddFields = null,
     downloadName,
     lockTitles,
     stepMode = "toggle",
@@ -488,9 +489,12 @@ export function createListPage(config) {
       return;
     }
 
-    const entry = Object.fromEntries(
-      addFields.map((name) => [name, String(values[name] ?? "").trim()]),
-    );
+    const entry = {
+      ...(autoAddFields ? autoAddFields() : {}),
+      ...Object.fromEntries(
+        addFields.map((name) => [name, String(values[name] ?? "").trim()]),
+      ),
+    };
     if (!entry[primary.name]) return;
 
     if (store.mode === "local") {

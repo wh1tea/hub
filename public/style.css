@@ -140,6 +140,7 @@ th {
   white-space: nowrap;
 }
 #vocab-lists td:last-child,
+#log-lists td:last-child,
 #ideas-table td:last-child {
   white-space: nowrap;
   width: 1%;
@@ -202,9 +203,19 @@ tr[data-finished="true"] .item-link {
   color: var(--muted);
 }
 tr[data-finished="true"] td:not(:last-child),
-tr[data-remembered="true"] td:not(:last-child) {
+tr[data-remembered="true"] td:not(:last-child),
+tr[data-archived="true"] td:not(:last-child) {
   color: var(--muted);
   text-decoration: line-through;
+}
+#log-lists td[data-field="time"] {
+  width: 1%;
+  white-space: nowrap;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+#log-lists td[data-field="content"] {
+  white-space: pre-wrap;
 }
 .row-number {
   width: 1%;
@@ -229,7 +240,8 @@ td[contenteditable] {
   background: rgba(128, 128, 128, 0.08);
 }
 tr[data-finished="true"] td[contenteditable],
-tr[data-remembered="true"] td[contenteditable] {
+tr[data-remembered="true"] td[contenteditable],
+tr[data-archived="true"] td[contenteditable] {
   color: var(--fg);
   text-decoration: none;
 }
@@ -278,6 +290,9 @@ td[contenteditable]:empty::before {
 #task-add input[name="step"],
 #vocab-add input[name="word"] {
   flex: 0 1 9rem;
+}
+#log-add input[name="content"] {
+  flex: 2 1 16rem;
 }
 #ideas-add input[name="content"] {
   flex: 2 1 16rem;

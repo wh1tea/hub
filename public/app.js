@@ -6,6 +6,7 @@ const PAGES = {
   task: { title: "Task", module: "./pages/task.mjs" },
   vocabulary: { title: "Vocabulary", module: "./pages/vocab.mjs" },
   ideas: { title: "Ideas", module: "./pages/ideas.mjs" },
+  log: { title: "Log", module: "./pages/log.mjs" },
 };
 
 const ALIASES = { vocab: "vocabulary" };
