@@ -178,6 +178,46 @@ test("vocabulary API supports put, add and patch", async () => {
   assert.equal(patched.body.lists[0].words[0].remembered, true);
 });
 
+test("log API preserves imported times, stamps additions and supports patch", async () => {
+  await send("/api/log/lists/demo", "PUT", {
+    title: "Demo",
+    entries: [
+      {
+        id: "e1",
+        time: "14:23 2026/12/12",
+        content: "Imported entry",
+        archived: false,
+      },
+      { id: "e2", time: "bad", content: "   " },
+    ],
+  });
+  const initial = await api("/api/log/lists");
+  assert.equal(initial.status, 200);
+  assert.equal(initial.body.lists[0].id, "demo");
+  assert.equal(initial.body.lists[0].entries.length, 1);
+  assert.equal(initial.body.lists[0].entries[0].time, "14:23 2026/12/12");
+
+  const added = await send("/api/log/lists/demo/entries", "POST", {
+    content: "Added entry",
+    time: "1999/01/01 00:00",
+  });
+  assert.equal(added.status, 201);
+  const entry = added.body.lists[0].entries[1];
+  assert.match(entry.time, /^\d{2}:\d{2} \d{4}\/\d{2}\/\d{2}$/);
+  assert.notEqual(entry.time, "1999/01/01 00:00");
+  assert.equal(entry.content, "Added entry");
+  assert.equal(entry.archived, false);
+
+  const patched = await send(
+    `/api/log/lists/demo/entries/${encodeURIComponent(entry.id)}`,
+    "PATCH",
+    { content: "Edited entry", archived: true },
+  );
+  assert.equal(patched.status, 200);
+  assert.equal(patched.body.lists[0].entries[1].content, "Edited entry");
+  assert.equal(patched.body.lists[0].entries[1].archived, true);
+});
+
 test("ideas API supports get, post, patch and delete", async () => {
   const initial = await api("/api/ideas");
   assert.equal(initial.status, 200);

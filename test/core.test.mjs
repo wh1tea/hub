@@ -5,6 +5,7 @@ import {
   newId,
   slugify,
   normalizeFieldText,
+  formatTimestamp,
   isHttpUrl,
   isLinkUrl,
 } from "../public/core/text.mjs";
@@ -29,6 +30,11 @@ test("slugify keeps safe ASCII list ids", () => {
 test("normalizeFieldText normalizes CRLF and trims", () => {
   assert.equal(normalizeFieldText("  a\r\nb\r  "), "a\nb");
   assert.equal(normalizeFieldText(undefined), "");
+});
+
+test("formatTimestamp formats local time as HH:mm YYYY/MM/DD", () => {
+  assert.equal(formatTimestamp(new Date(2026, 11, 12, 4, 5)), "04:05 2026/12/12");
+  assert.equal(formatTimestamp(new Date(2026, 0, 2, 23, 59)), "23:59 2026/01/02");
 });
 
 test("isHttpUrl accepts only http(s) URLs", () => {
