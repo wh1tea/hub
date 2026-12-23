@@ -11,6 +11,8 @@ html {
   --hover: #f6f8fa;
   --nav-active: #e8f0fb;
   --focus: #4b8afe;
+  --current-bg: #e8f0fb;
+  --current-marker: #3b6ea5;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -22,6 +24,8 @@ html {
   --hover: #1f2127;
   --nav-active: #243246;
   --focus: #4b8afe;
+  --current-bg: #243246;
+  --current-marker: #82b0e0;
 }
 
 body {
@@ -160,6 +164,22 @@ tr[data-remembered="true"] td:not(:last-child) {
   color: var(--muted);
   text-decoration: line-through;
 }
+.row-number {
+  width: 1%;
+  white-space: nowrap;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+tr[data-current="true"] {
+  background: var(--current-bg);
+}
+tr[data-current="true"] td:first-child {
+  box-shadow: inset 3px 0 0 var(--current-marker);
+}
+tr[data-current="true"] .row-number {
+  color: var(--accent);
+  font-weight: 700;
+}
 td[contenteditable] {
   cursor: text;
   white-space: pre-wrap;
@@ -177,6 +197,16 @@ td[contenteditable]:hover {
 td[contenteditable]:focus {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
+  background: var(--bg);
+}
+tr[data-current="true"] td[contenteditable] {
+  background: transparent;
+  font-weight: 600;
+}
+tr[data-current="true"] td[contenteditable]:hover {
+  background: rgba(128, 128, 128, 0.12);
+}
+tr[data-current="true"] td[contenteditable]:focus {
   background: var(--bg);
 }
 td[contenteditable]:empty::before {

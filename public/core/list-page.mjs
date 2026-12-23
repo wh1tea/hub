@@ -38,6 +38,8 @@ export function createListPage(config) {
     parseError,
     parseEmpty,
     lockTitles,
+    numberColumn = false,
+    highlightCurrent = false,
   } = config;
 
   const primary = fields.find((field) => field.required);
@@ -168,9 +170,18 @@ export function createListPage(config) {
   function renderList(list) {
     const entries = list[itemKey];
     const flagged = entries.filter((entry) => entry[flagKey]);
+    const numbered = entries.map((entry, index) => ({
+      entry,
+      number: index + 1,
+    }));
     const visible = toggle.checked
-      ? entries
-      : entries.filter((entry) => !entry[flagKey]);
+      ? numbered
+      : numbered.filter(({ entry }) => !entry[flagKey]);
+    // The current entry is the first unfinished one, i.e. the top row shown
+    // when the finished entries are hidden. It stays marked even when shown.
+    const currentId = highlightCurrent
+      ? (entries.find((entry) => !entry[flagKey])?.id ?? null)
+      : null;
 
     const section = document.createElement("section");
     section.className = "list";
@@ -188,6 +199,12 @@ export function createListPage(config) {
 
     const table = document.createElement("table");
     const headRow = document.createElement("tr");
+    if (numberColumn) {
+      const th = document.createElement("th");
+      th.textContent = "#";
+      th.className = "row-number";
+      headRow.append(th);
+    }
     const visibleFields = fields.filter((field) => !locked || !field.unlockedOnly);
     for (const field of visibleFields) {
       const th = document.createElement("th");
@@ -200,9 +217,13 @@ export function createListPage(config) {
 
     const body = document.createElement("tbody");
     body.append(
-      ...visible.map((entry) => {
+      ...visible.map(({ entry, number }) => {
         const row = document.createElement("tr");
         row.dataset[flagKey] = entry[flagKey] ? "true" : "false";
+        if (entry.id === currentId) {
+          row.dataset.current = "true";
+          row.setAttribute("aria-current", "step");
+        }
 
         const action = document.createElement("button");
         action.type = "button";
@@ -214,7 +235,15 @@ export function createListPage(config) {
         const actionCell = document.createElement("td");
         actionCell.append(action);
 
+        const numberCell = numberColumn
+          ? Object.assign(document.createElement("td"), {
+              className: "row-number",
+              textContent: String(number),
+            })
+          : null;
+
         row.append(
+          ...(numberCell ? [numberCell] : []),
           ...visibleFields.map((field) => itemCell(list.id, entry, field)),
           actionCell,
         );
